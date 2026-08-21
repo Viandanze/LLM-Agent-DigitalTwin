@@ -1,0 +1,7 @@
+# FastAPI Backend for LLM Agent Digital Twin
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+websockets>=12.0
+paho-mqtt>=1.6.1
+python-dotenv>=1.0.0
+pydantic>=2.0.0

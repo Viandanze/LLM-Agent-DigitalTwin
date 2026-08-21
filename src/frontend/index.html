@@ -1,0 +1,1119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>工业数字孪生 - LLM Agent控制平台</title>
+  
+  <!-- 设计系统 -->
+  <link rel="stylesheet" href="./styles/design-system.css">
+  
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+    #app { width: 100%; height: 100%; }
+    
+    /* 主布局 */
+    .main-layout {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+    }
+    
+    /* 顶部栏 */
+    .top-bar {
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      z-index: 100;
+    }
+    
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .logo-icon {
+      font-size: 28px;
+    }
+    
+    .logo-text {
+      font-size: 18px;
+      font-weight: 600;
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    
+    /* 场景切换 */
+    .scene-switcher {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-elevated);
+      padding: 4px;
+      border-radius: 10px;
+    }
+    
+    .scene-btn {
+      padding: 6px 16px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.15s ease;
+    }
+    
+    .scene-btn:hover {
+      color: var(--text-primary);
+    }
+    
+    .scene-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    
+    /* 主题切换 */
+    .theme-toggle {
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: var(--bg-elevated);
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 18px;
+      transition: all 0.15s ease;
+    }
+    
+    .theme-toggle:hover {
+      transform: rotate(30deg);
+      background: var(--primary);
+    }
+    
+    /* 连接状态 */
+    .connection-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      background: var(--bg-elevated);
+      border-radius: 20px;
+      font-size: 13px;
+    }
+    
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--idle);
+    }
+    
+    .connection-status.connected .status-dot {
+      background: var(--success);
+      box-shadow: 0 0 8px var(--success);
+      animation: pulse 2s infinite;
+    }
+    
+    .connection-status.connecting .status-dot {
+      background: var(--warning);
+      animation: pulse 1s infinite;
+    }
+    
+    .connection-status.error .status-dot {
+      background: var(--danger);
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    /* 主内容 */
+    .main-content {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+    
+    /* 3D场景 */
+    .scene-container {
+      flex: 1;
+      position: relative;
+    }
+    
+    /* 侧边面板 */
+    .side-panel {
+      width: 400px;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      transition: width 0.25s ease;
+    }
+    
+    .side-panel.collapsed {
+      width: 48px;
+    }
+    
+    .collapse-btn {
+      position: absolute;
+      left: -16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 32px;
+      height: 48px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 12px;
+      z-index: 10;
+      transition: all 0.15s ease;
+    }
+    
+    .collapse-btn:hover {
+      background: var(--primary);
+      color: #fff;
+    }
+    
+    /* 标签页 */
+    .panel-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 12px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-color);
+    }
+    
+    .tab-btn {
+      flex: 1;
+      padding: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    
+    .tab-btn:hover {
+      background: rgba(0, 193, 212, 0.1);
+    }
+    
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+    }
+    
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+    }
+    
+    /* 设备面板 */
+    .device-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    
+    .stat-card {
+      background: var(--bg-elevated);
+      padding: 14px;
+      border-radius: 10px;
+      text-align: center;
+      border: 1px solid var(--border-color);
+    }
+    
+    .stat-value {
+      display: block;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    
+    .stat-card.online .stat-value { color: var(--success); }
+    .stat-card.warning .stat-value { color: var(--warning); }
+    
+    /* 设备列表 */
+    .device-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    
+    .device-card {
+      background: var(--bg-elevated);
+      border-radius: 10px;
+      padding: 14px;
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    
+    .device-card:hover {
+      border-color: var(--primary);
+      box-shadow: 0 0 20px rgba(0, 193, 212, 0.2);
+    }
+    
+    .device-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    
+    .device-icon {
+      font-size: 24px;
+    }
+    
+    .device-info {
+      flex: 1;
+    }
+    
+    .device-name {
+      display: block;
+      font-weight: 500;
+    }
+    
+    .device-location {
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    
+    .device-status-badge {
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      background: rgba(107, 114, 128, 0.3);
+    }
+    
+    .device-status-badge.online {
+      background: rgba(0, 180, 42, 0.2);
+      color: var(--success);
+    }
+    
+    .device-status-badge.warning {
+      background: rgba(255, 125, 0, 0.2);
+      color: var(--warning);
+    }
+    
+    .device-data {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      padding: 10px;
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+    
+    .data-item {
+      display: flex;
+      justify-content: space-between;
+    }
+    
+    .data-label {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+    
+    .data-value {
+      font-weight: 500;
+    }
+    
+    .data-value.high { color: var(--danger); }
+    .data-value.low { color: var(--info); }
+    
+    .device-actions {
+      display: flex;
+      gap: 6px;
+    }
+    
+    .action-btn {
+      flex: 1;
+      padding: 6px 10px;
+      border: 1px solid var(--border-color);
+      background: transparent;
+      color: var(--text-primary);
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    
+    .action-btn:hover {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    
+    .action-btn.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+    }
+    
+    /* 聊天面板 */
+    .chat-panel {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    
+    .messages-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    
+    .message {
+      display: flex;
+      gap: 10px;
+      animation: fadeIn 0.25s ease;
+    }
+    
+    .message.user {
+      flex-direction: row-reverse;
+    }
+    
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    
+    .message-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: var(--bg-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    
+    .message.agent .message-avatar {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    }
+    
+    .message-content {
+      flex: 1;
+      max-width: 85%;
+    }
+    
+    .message.user .message-content {
+      text-align: right;
+    }
+    
+    .message-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    
+    .message.user .message-header {
+      flex-direction: row-reverse;
+    }
+    
+    .sender-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    
+    .message-time {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    
+    .message-text {
+      background: var(--bg-elevated);
+      padding: 10px 14px;
+      border-radius: 12px;
+      border-top-left-radius: 4px;
+      font-size: 14px;
+      line-height: 1.5;
+      display: inline-block;
+      text-align: left;
+    }
+    
+    .message.user .message-text {
+      background: var(--primary);
+      color: #fff;
+      border-radius: 12px;
+      border-top-right-radius: 4px;
+    }
+    
+    /* 思考过程 */
+    .thinking-block {
+      background: rgba(100, 100, 150, 0.2);
+      border-radius: 6px;
+      margin-bottom: 8px;
+      overflow: hidden;
+    }
+    
+    .thinking-header {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    
+    .thinking-content {
+      padding: 8px 10px;
+      border-top: 1px solid var(--border-color);
+    }
+    
+    .thinking-step {
+      display: flex;
+      gap: 8px;
+      padding: 4px 0;
+      font-size: 12px;
+    }
+    
+    .step-type {
+      color: var(--primary);
+      min-width: 50px;
+    }
+    
+    /* 加载指示器 */
+    .loading-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+    
+    .typing-dots {
+      display: flex;
+      gap: 4px;
+    }
+    
+    .typing-dots span {
+      width: 8px;
+      height: 8px;
+      background: var(--primary);
+      border-radius: 50%;
+      animation: typing 1.4s infinite;
+    }
+    
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+    
+    @keyframes typing {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+    
+    /* 输入区 */
+    .input-area {
+      padding: 12px;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-secondary);
+    }
+    
+    .input-wrapper {
+      position: relative;
+      margin-bottom: 8px;
+    }
+    
+    .input-wrapper textarea {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      color: var(--text-primary);
+      font-size: 14px;
+      resize: none;
+      transition: border-color 0.15s ease;
+    }
+    
+    .input-wrapper textarea:focus {
+      border-color: var(--primary);
+    }
+    
+    .input-wrapper textarea::placeholder {
+      color: var(--text-muted);
+    }
+    
+    .quick-commands {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    
+    .quick-cmd {
+      padding: 4px 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    
+    .quick-cmd:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    
+    .input-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .send-btn {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: var(--primary);
+      border-radius: 50%;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+    
+    .send-btn:hover:not(:disabled) {
+      transform: scale(1.05);
+      box-shadow: 0 0 20px rgba(0, 193, 212, 0.4);
+    }
+    
+    .send-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    
+    .send-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+    
+    /* 提示 */
+    .tips {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      background: rgba(30, 30, 50, 0.95);
+      border-radius: 8px;
+      padding: 12px 16px;
+      font-size: 12px;
+      color: #888;
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-color);
+    }
+    
+    .tips code {
+      background: rgba(100, 100, 150, 0.3);
+      padding: 2px 6px;
+      border-radius: 4px;
+      color: #aaa;
+    }
+    
+    /* 响应式 */
+    @media (max-width: 768px) {
+      .side-panel {
+        position: fixed;
+        right: 0;
+        top: 56px;
+        bottom: 0;
+        width: 100%;
+        max-width: 400px;
+        transform: translateX(100%);
+        transition: transform 0.25s ease;
+        z-index: 99;
+        box-shadow: -4px 0 24px rgba(0, 0, 0, 0.3);
+      }
+      
+      .side-panel.open {
+        transform: translateX(0);
+      }
+      
+      .top-bar .scene-switcher {
+        display: none;
+      }
+      
+      .tips {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="main-layout">
+      <!-- 顶部栏 -->
+      <header class="top-bar">
+        <div class="logo">
+          <span class="logo-icon">🏭</span>
+          <span class="logo-text">工业数字孪生</span>
+        </div>
+        
+        <div class="top-actions">
+          <div class="scene-switcher">
+            <button class="scene-btn active" data-scene="workshop">车间</button>
+            <button class="scene-btn" data-scene="warehouse">仓库</button>
+            <button class="scene-btn" data-scene="server">机房</button>
+          </div>
+          
+          <button class="theme-toggle" id="themeToggle" title="切换主题">🌙</button>
+          
+          <div class="connection-status" id="connectionStatus">
+            <span class="status-dot"></span>
+            <span class="status-text">未连接</span>
+          </div>
+        </div>
+      </header>
+      
+      <!-- 主内容 -->
+      <main class="main-content">
+        <!-- 3D场景 -->
+        <section class="scene-container" id="sceneContainer"></section>
+        
+        <!-- 侧边面板 -->
+        <aside class="side-panel" id="sidePanel">
+          <button class="collapse-btn" id="collapseBtn">▶</button>
+          
+          <div class="panel-tabs">
+            <button class="tab-btn active" data-tab="devices">⚙️ 设备</button>
+            <button class="tab-btn" data-tab="chat">💬 对话</button>
+            <button class="tab-btn" data-tab="data">📊 数据</button>
+          </div>
+          
+          <div class="panel-body" id="panelBody">
+            <!-- 设备面板 -->
+            <div class="device-panel" id="devicePanel">
+              <div class="device-stats">
+                <div class="stat-card">
+                  <span class="stat-value" id="totalDevices">6</span>
+                  <span class="stat-label">设备总数</span>
+                </div>
+                <div class="stat-card online">
+                  <span class="stat-value" id="onlineDevices">5</span>
+                  <span class="stat-label">在线</span>
+                </div>
+                <div class="stat-card warning">
+                  <span class="stat-value" id="warningDevices">1</span>
+                  <span class="stat-label">告警</span>
+                </div>
+              </div>
+              
+              <div class="device-list" id="deviceList">
+                <!-- 动态渲染 -->
+              </div>
+            </div>
+            
+            <!-- 聊天面板 -->
+            <div class="chat-panel" id="chatPanel" style="display: none;">
+              <div class="messages-container" id="messagesContainer">
+                <div class="message agent">
+                  <div class="message-avatar">🤖</div>
+                  <div class="message-content">
+                    <div class="message-header">
+                      <span class="sender-name">Agent</span>
+                      <span class="message-time">现在</span>
+                    </div>
+                    <div class="message-text">
+                      欢迎使用工业数字孪生控制系统！我可以帮您控制设备、查询状态、执行批量操作等。
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div class="input-area">
+                <div class="input-wrapper">
+                  <textarea 
+                    id="messageInput"
+                    placeholder="输入指令，如：把1号车间的空调调到25度"
+                    rows="1"
+                  ></textarea>
+                </div>
+                
+                <div class="quick-commands">
+                  <button class="quick-cmd" data-cmd="把1号车间的空调调到25度">🌡️ 调温</button>
+                  <button class="quick-cmd" data-cmd="打开2号车间的灯光">💡 开灯</button>
+                  <button class="quick-cmd" data-cmd="查看所有设备状态">📊 状态</button>
+                  <button class="quick-cmd" data-cmd="关闭所有车间的空调">⚡ 批量</button>
+                </div>
+                
+                <div class="input-footer">
+                  <button class="voice-btn" id="voiceBtn" title="语音输入">🎤</button>
+                  <button class="send-btn" id="sendBtn" disabled>
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+            
+            <!-- 数据面板 -->
+            <div class="data-panel" id="dataPanel" style="display: none;">
+              <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                <div style="font-size: 48px; margin-bottom: 16px;">📈</div>
+                <div>时序数据可视化</div>
+                <div style="font-size: 12px; margin-top: 8px;">查看设备历史数据</div>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </main>
+      
+      <!-- 提示 -->
+      <div class="tips">
+        🖱️ 鼠标拖拽旋转 | 滚轮缩放 | 右键平移<br>
+        📍 控制台: <code>digitalTwin.updateDevice('ac_1', {power: true})</code>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Toast通知 -->
+  <script src="./components/ToastManager.js"></script>
+  
+  <!-- 主脚本 -->
+  <script type="module" src="/main.ts"></script>
+  
+  <script>
+    // 主题切换
+    const themeToggle = document.getElementById('themeToggle')
+    let isDark = true
+    
+    themeToggle.addEventListener('click', () => {
+      isDark = !isDark
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light')
+      themeToggle.textContent = isDark ? '🌙' : '☀️'
+      localStorage.setItem('theme', isDark ? 'dark' : 'light')
+    })
+    
+    // 恢复主题
+    const savedTheme = localStorage.getItem('theme')
+    if (savedTheme) {
+      isDark = savedTheme === 'dark'
+      document.documentElement.setAttribute('data-theme', savedTheme)
+      themeToggle.textContent = isDark ? '🌙' : '☀️'
+    }
+    
+    // 面板折叠
+    const collapseBtn = document.getElementById('collapseBtn')
+    const sidePanel = document.getElementById('sidePanel')
+    
+    collapseBtn.addEventListener('click', () => {
+      sidePanel.classList.toggle('collapsed')
+      collapseBtn.textContent = sidePanel.classList.contains('collapsed') ? '◀' : '▶'
+    })
+    
+    // 标签页切换
+    const tabBtns = document.querySelectorAll('.tab-btn')
+    const panels = {
+      devices: document.getElementById('devicePanel'),
+      chat: document.getElementById('chatPanel'),
+      data: document.getElementById('dataPanel')
+    }
+    
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabBtns.forEach(b => b.classList.remove('active'))
+        btn.classList.add('active')
+        
+        Object.values(panels).forEach(p => p.style.display = 'none')
+        panels[btn.dataset.tab].style.display = 'flex'
+        if (btn.dataset.tab === 'chat') {
+          panels.chat.style.display = 'flex'
+          panels.chat.style.flexDirection = 'column'
+          panels.chat.style.height = '100%'
+        } else if (btn.dataset.tab === 'devices') {
+          panels.devices.style.display = 'block'
+        }
+      })
+    })
+    
+    // 场景切换
+    const sceneBtns = document.querySelectorAll('.scene-btn')
+    sceneBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        sceneBtns.forEach(b => b.classList.remove('active'))
+        btn.classList.add('active')
+        window.showNotification?.info(`已切换到${btn.textContent}`)
+      })
+    })
+    
+    // 设备数据
+    const devices = [
+      { id: 'ac_1', type: 'air_conditioner', name: '1号空调', location: '1号车间', status: 'online', power: true, temp: 24, targetTemp: 22 },
+      { id: 'ac_2', type: 'air_conditioner', name: '2号空调', location: '2号车间', status: 'warning', power: true, temp: 32, targetTemp: 25 },
+      { id: 'light_1', type: 'light', name: '1号照明', location: '1号车间', status: 'online', power: true, brightness: 80 },
+      { id: 'light_2', type: 'light', name: '2号照明', location: '2号车间', status: 'online', power: false, brightness: 0 },
+      { id: 'temp_1', type: 'sensor', name: '1号温湿度', location: '1号车间', status: 'online', temperature: 24.5, humidity: 45 },
+      { id: 'temp_2', type: 'sensor', name: '2号温湿度', location: '2号车间', status: 'online', temperature: 28.2, humidity: 52 }
+    ]
+    
+    const deviceList = document.getElementById('deviceList')
+    
+    function renderDevices() {
+      deviceList.innerHTML = devices.map(device => `
+        <div class="device-card" data-id="${device.id}">
+          <div class="device-header">
+            <span class="device-icon">${getDeviceIcon(device.type)}</span>
+            <div class="device-info">
+              <span class="device-name">${device.name}</span>
+              <span class="device-location">${device.location}</span>
+            </div>
+            <span class="device-status-badge ${device.status}">${getStatusText(device.status)}</span>
+          </div>
+          <div class="device-data">
+            ${renderDeviceData(device)}
+          </div>
+          <div class="device-actions">
+            ${device.type !== 'sensor' ? `
+              <button class="action-btn primary" onclick="toggleDevice('${device.id}')">
+                ${device.power ? '关闭' : '开启'}
+              </button>
+            ` : ''}
+            <button class="action-btn" onclick="focusDevice('${device.id}')">聚焦</button>
+          </div>
+        </div>
+      `).join('')
+    }
+    
+    function getDeviceIcon(type) {
+      return { air_conditioner: '❄️', light: '💡', sensor: '📡' }[type] || '⚙️'
+    }
+    
+    function getStatusText(status) {
+      return { online: '在线', offline: '离线', warning: '告警' }[status] || status
+    }
+    
+    function renderDeviceData(device) {
+      if (device.type === 'air_conditioner') {
+        return `
+          <div class="data-item">
+            <span class="data-label">当前温度</span>
+            <span class="data-value ${device.temp > 28 ? 'high' : device.temp < 18 ? 'low' : ''}">${device.temp}°C</span>
+          </div>
+          <div class="data-item">
+            <span class="data-label">目标温度</span>
+            <span class="data-value">${device.targetTemp}°C</span>
+          </div>
+        `
+      } else if (device.type === 'light') {
+        return `
+          <div class="data-item">
+            <span class="data-label">亮度</span>
+            <span class="data-value">${device.brightness}%</span>
+          </div>
+          <div class="data-item">
+            <span class="data-label">状态</span>
+            <span class="data-value">${device.power ? '开启' : '关闭'}</span>
+          </div>
+        `
+      } else if (device.type === 'sensor') {
+        return `
+          <div class="data-item">
+            <span class="data-label">温度</span>
+            <span class="data-value">${device.temperature}°C</span>
+          </div>
+          <div class="data-item">
+            <span class="data-label">湿度</span>
+            <span class="data-value">${device.humidity}%</span>
+          </div>
+        `
+      }
+      return ''
+    }
+    
+    // 全局函数
+    window.toggleDevice = function(id) {
+      const device = devices.find(d => d.id === id)
+      if (device) {
+        device.power = !device.power
+        if (device.type === 'light') {
+          device.brightness = device.power ? 80 : 0
+        }
+        renderDevices()
+        window.showNotification?.success(`${device.name}已${device.power ? '开启' : '关闭'}`)
+      }
+    }
+    
+    window.focusDevice = function(id) {
+      console.log('Focus device:', id)
+      if (window.digitalTwin?.focusDevice) {
+        window.digitalTwin.focusDevice(id)
+      }
+      window.showNotification?.info('已聚焦到设备')
+    }
+    
+    // 聊天功能
+    const messageInput = document.getElementById('messageInput')
+    const sendBtn = document.getElementById('sendBtn')
+    const messagesContainer = document.getElementById('messagesContainer')
+    
+    messageInput.addEventListener('input', () => {
+      sendBtn.disabled = !messageInput.value.trim()
+      // 自动调整高度
+      messageInput.style.height = 'auto'
+      messageInput.style.height = messageInput.scrollHeight + 'px'
+    })
+    
+    // 快捷命令
+    document.querySelectorAll('.quick-cmd').forEach(btn => {
+      btn.addEventListener('click', () => {
+        messageInput.value = btn.dataset.cmd
+        sendBtn.disabled = false
+        sendMessage()
+      })
+    })
+    
+    // 发送消息
+    sendBtn.addEventListener('click', sendMessage)
+    messageInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault()
+        sendMessage()
+      }
+    })
+    
+    let messageId = 1
+    
+    function sendMessage() {
+      const text = messageInput.value.trim()
+      if (!text) return
+      
+      // 添加用户消息
+      addMessage('user', text)
+      messageInput.value = ''
+      sendBtn.disabled = true
+      messageInput.style.height = 'auto'
+      
+      // 添加加载指示
+      const loadingId = addLoadingIndicator()
+      
+      // 模拟Agent响应
+      setTimeout(() => {
+        removeLoadingIndicator(loadingId)
+        
+        addMessage('agent', `已为您执行「${text}」`, {
+          thinking: [
+            { type: '意图识别', content: '用户想要调节空调温度' },
+            { type: '参数提取', content: '目标：1号车间空调，温度：25度' },
+            { type: '执行操作', content: '发送MQTT指令到设备' }
+          ],
+          toolCalls: [{ tool: 'control_device', status: 'success' }]
+        })
+      }, 1500)
+    }
+    
+    function addMessage(role, content, extra = {}) {
+      const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })
+      const div = document.createElement('div')
+      div.className = `message ${role}`
+      div.innerHTML = `
+        <div class="message-avatar">${role === 'user' ? '👤' : '🤖'}</div>
+        <div class="message-content">
+          <div class="message-header">
+            <span class="sender-name">${role === 'user' ? '你' : 'Agent'}</span>
+            <span class="message-time">${time}</span>
+          </div>
+          ${extra.thinking ? `
+            <div class="thinking-block">
+              <div class="thinking-header" onclick="this.parentElement.classList.toggle('expanded')">
+                <span>💭 思考过程</span>
+                <span class="expand-icon">▶</span>
+              </div>
+              <div class="thinking-content" style="display: none;">
+                ${extra.thinking.map(t => `
+                  <div class="thinking-step">
+                    <span class="step-type">${t.type}</span>
+                    <span class="step-content">${t.content}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : ''}
+          <div class="message-text">${content}</div>
+        </div>
+      `
+      
+      // 添加思考过程展开/收起
+      if (extra.thinking) {
+        const header = div.querySelector('.thinking-header')
+        const content = div.querySelector('.thinking-content')
+        header.addEventListener('click', () => {
+          content.style.display = content.style.display === 'none' ? 'block' : 'none'
+          header.querySelector('.expand-icon').textContent = content.style.display === 'none' ? '▶' : '▼'
+        })
+      }
+      
+      messagesContainer.appendChild(div)
+      messagesContainer.scrollTop = messagesContainer.scrollHeight
+      return div
+    }
+    
+    function addLoadingIndicator() {
+      const id = messageId++
+      const div = document.createElement('div')
+      div.className = 'message agent loading-message'
+      div.id = `loading-${id}`
+      div.innerHTML = `
+        <div class="message-avatar">🤖</div>
+        <div class="message-content">
+          <div class="loading-indicator">
+            <div class="typing-dots"><span></span><span></span><span></span></div>
+            <span>Agent正在思考...</span>
+          </div>
+        </div>
+      `
+      messagesContainer.appendChild(div)
+      messagesContainer.scrollTop = messagesContainer.scrollHeight
+      return id
+    }
+    
+    function removeLoadingIndicator(id) {
+      const el = document.getElementById(`loading-${id}`)
+      if (el) el.remove()
+    }
+    
+    // 初始化
+    renderDevices()
+  </script>
+</body>
+</html>

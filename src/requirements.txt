@@ -1,0 +1,31 @@
+# Core Dependencies
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+pydantic>=2.0
+pydantic-settings>=2.0
+
+# MQTT
+paho-mqtt>=1.6.1
+
+# HTTP Client
+httpx>=0.26.0
+
+# LLM
+openai>=1.0.0
+
+# RAG / Vector
+chromadb>=0.4.0
+sentence-transformers>=2.2.0
+
+# Data
+pyyaml>=6.0
+python-multipart>=0.0.6
+
+# Performance - High-performance async
+uvloop>=0.19.0; platform_system != 'Windows'
+httptools>=0.6.1; platform_system != 'Windows'
+orjson>=3.9.0
+cachetools>=5.3.0
+
+# Monitoring
+psutil>=5.9.0  # For memory monitoring
