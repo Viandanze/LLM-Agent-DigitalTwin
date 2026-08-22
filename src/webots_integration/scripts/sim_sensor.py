@@ -18,7 +18,8 @@ import json
 import sys
 import time
 
-sys.path.insert(0, r"<repo>\src\webots_integration")
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import paho.mqtt.client as mqtt
 from fusion_engine import sign_sensor_frame, SENSOR_SOURCE
 

@@ -9,7 +9,7 @@ Industrial equipment digital twin system with real-time sensor data acquisition,
 - **Protocol:** MQTT (Eclipse Mosquitto)
 - **LLM:** Function Calling + ReAct multi-step reasoning
 - **RAG:** ChromaDB for equipment manual retrieval
-- **Hardware:** Raspberry Pi 5 + Arduino UNO R3 + sensor suite
+- **Hardware:** Arduino UNO R3 + sensor suite (designed for Raspberry Pi 5 deployment)
 - **Storage:** SQLite
 
 ## Key Features
@@ -26,37 +26,47 @@ Industrial equipment digital twin system with real-time sensor data acquisition,
 ```
 LLM-Agent-DigitalTwin/
 ├── src/
-│   ├── Arduino/                    # Arduino firmware
+│   ├── Arduino/                    # Arduino firmware (UNO R3 + HC-SR04)
 │   ├── sensor_collection/          # Sensor data collection
 │   ├── serial_communication/      # Serial communication
-│   ├── cloud_sync/                 # MQTT client
+│   ├── cloud_sync/                 # MQTT client & sync
 │   ├── actuator_integration/       # PID controller
 │   ├── motor_control/              # Motor drivers
 │   ├── closed_loop_test/           # Closed-loop testing
 │   ├── system_integration/         # System integration
 │   ├── mqtt_simulator/             # MQTT simulator (no hardware needed)
-│   ├── frontend/
-│   │   └── simple_viewer.html      # Three.js 3D visualization
-│   ├── system_integration/        # System integration modules
-│   ├── actuator_integration/      # Actuator & Three.js extensions
-│   └── cloud_sync/                # Cloud sync extensions
+│   ├── backend/                    # FastAPI services
+│   ├── rag/                        # ChromaDB RAG services
+│   ├── alerts/                     # Anomaly detection & alerting
+│   ├── webots_integration/         # Webots x DigitalTwin integration
+│   ├── simulator/                  # Device simulator
+│   └── frontend/
+│       └── simple_viewer.html      # Three.js 3D visualization
+├── config/
+├── docker/
+├── knowledge/
 └── README.md
 ```
 
 ## MQTT Topics
 
 ```
-digital_twin/
-├── sensors/
-│   ├── temperature
-│   ├── position
-│   └── status
-├── actuators/
-│   ├── motor_speed
-│   └── servo_angle
-└── system/
-    ├── state
-    └── alerts
+# Agent -> device commands
+factory/{device_type}/{device_id}/command
+factory/room_{n}/(ac|light)/control
+
+# Device state & telemetry
+factory/+/device/+/state
+
+# Anomaly alerts
+factory/alert/{severity}/{device_type}/{device_id}
+
+# Sensor pipeline (signed frames)
+dt/sensor/data
+dt/sensor/ultrasonic
+
+# Signed Webots motion commands (HMAC)
+dt/webots/control
 ```
 
 ## Quick Start
@@ -64,13 +74,11 @@ digital_twin/
 ### MQTT Simulator (No Hardware)
 
 ```bash
-# Start MQTT broker
-mosquitto -d
+# Run simulator (uses public broker mqtt.eclipseprojects.io, no local broker needed)
+pip install paho-mqtt
+python src/mqtt_simulator/mqtt_simulator.py
 
-# Run simulator
-python src/mqtt_simulator/simulator.py
-
-# Open 3D viewer
+# Open 3D viewer (standalone demo with built-in data simulation)
 open src/frontend/simple_viewer.html
 ```
 
