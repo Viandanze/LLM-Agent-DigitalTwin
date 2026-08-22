@@ -64,11 +64,13 @@ digital_twin/
 ### MQTT Simulator (No Hardware)
 
 ```bash
-# Run simulator (uses public broker mqtt.eclipseprojects.io, no local broker needed)
-pip install paho-mqtt
-python src/mqtt_simulator/mqtt_simulator.py
+# Start MQTT broker
+mosquitto -d
 
-# Open 3D viewer (standalone demo with built-in data simulation)
+# Run simulator
+python src/mqtt_simulator/simulator.py
+
+# Open 3D viewer
 open src/frontend/simple_viewer.html
 ```
 

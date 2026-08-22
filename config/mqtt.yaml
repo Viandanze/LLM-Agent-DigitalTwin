@@ -1,0 +1,20 @@
+# Development environment configuration
+mqtt:
+  broker: localhost
+  port: 1883
+  keepalive: 60
+  qos: 1
+
+# Device simulation settings
+simulation:
+  sensor_interval: 5    # seconds
+  ac_interval: 3        # seconds
+  light_interval: 2      # seconds
+
+# Topic structure
+topics:
+  sensor_prefix: factory/sensor
+  ac_prefix: factory/ac
+  light_prefix: factory/light
+  cmd_prefix: factory/cmd
+  result_prefix: factory/result

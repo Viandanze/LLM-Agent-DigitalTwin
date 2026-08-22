@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """
-webots_receiver_controller_v2.py â€” Day3 receiver + Day4 authentication.
+webots_receiver_controller_v2.py â€?Day3 receiver + Day4 authentication.
+
+DEPLOY COPY for the local single-machine runtime (webots_runtime/):
+only difference vs src/webots_integration is the broker host, which
+here defaults to 192.168.1.50 (override with DT_BROKER_HOST env).
 
 Changes vs Day3 (webots_receiver_controller.py):
  1. AUTH FIRST: every inbound command (including E-STOP) must carry a
@@ -12,18 +16,18 @@ Changes vs Day3 (webots_receiver_controller.py):
     a `goal` field, so the Day4 AI decision engine can resume tasks
     (human- or AI-issued) after an emergency stop.
  3. Receiver-side auth failures are logged locally and reported
-    through the ack stream (`REJECTED` + `AUTH_*` reason) â€” the audit
+    through the ack stream (`REJECTED` + `AUTH_*` reason) â€?the audit
     chain on the engine side picks them up from there.
 
-Everything else â€” command state machine, LRU dedup, replay window,
-watchdog, estop fast-path via threading.Event â€” is Day3 behaviour,
+Everything else â€?command state machine, LRU dedup, replay window,
+watchdog, estop fast-path via threading.Event â€?is Day3 behaviour,
 untouched on purpose: the safety core stays stable while Day4 adds
 an authentication shell around it.
 """
 
 from controller import Supervisor
 import paho.mqtt.client as mqtt
-import json, math, time, threading, queue, logging
+import json, math, time, threading, queue, logging, os
 from collections import OrderedDict
 
 from security import verify_command
@@ -33,7 +37,7 @@ logging.basicConfig(level=logging.INFO,
 log = logging.getLogger("receiver_v2")
 
 # ---------------- configuration ----------------
-BROKER_HOST   = "192.168.1.50"          # Raspberry Pi 5
+BROKER_HOST   = os.environ.get("DT_BROKER_HOST", "192.168.1.50")
 TOPIC_CONTROL = "dt/webots/control"
 TOPIC_ACK     = "dt/webots/ack"
 TOPIC_STATE   = "dt/webots/state"
@@ -46,6 +50,8 @@ ARRIVE_EPS   = 0.15
 K_W          = 4.0
 TURN_IN_PLACE = 0.6
 STATE_HZ     = 10
+WHEEL_RADIUS = 0.045          # differential drive geometry
+WHEEL_TRACK  = 0.34           # distance between wheel contact patches
 
 
 class CommandValidator:
@@ -106,6 +112,25 @@ class WebotsReceiverControllerV2(Supervisor):
             except Exception:
                 continue
 
+        # Differential drive motors: velocity mode, zero initial speed
+        self.left_motor = None
+        self.right_motor = None
+        for mname in ("left_wheel_motor", "right_wheel_motor"):
+            try:
+                m = self.getDevice(mname)
+                if m is not None:
+                    m.setPosition(float('inf'))
+                    m.setVelocity(0.0)
+                    if "left" in mname:
+                        self.left_motor = m
+                    else:
+                        self.right_motor = m
+            except Exception:
+                continue
+        log.info("drive motors: left=%s right=%s",
+                 self.left_motor is not None,
+                 self.right_motor is not None)
+
         self.cmd_queue = queue.Queue()
         self.estop_event = threading.Event()
         self.estop_cmd = None
@@ -120,7 +145,9 @@ class WebotsReceiverControllerV2(Supervisor):
         self.mqtt.on_message = self._on_message
         self.mqtt.connect(BROKER_HOST, 1883)
         self.mqtt.loop_start()
-        log.info("receiver v2 up (authenticated control channel)")
+        self.mqtt.subscribe(TOPIC_CONTROL)
+        log.info("receiver v2 up (authenticated control channel, broker=%s)",
+                 BROKER_HOST)
 
     # ================= MQTT callback (network thread) =================
 
@@ -159,7 +186,7 @@ class WebotsReceiverControllerV2(Supervisor):
             "pose": {"x": round(pose["x"], 3), "z": round(pose["z"], 3),
                      "yaw": round(pose["yaw"], 3)},
             "timestamp": time.time(),
-        }), qos=1)
+        }), qos=0)
 
     # ================= pose =================
 
@@ -181,7 +208,7 @@ class WebotsReceiverControllerV2(Supervisor):
             self._maybe_publish_state()
 
     def _handle_estop(self):
-        self.robot_node.setVelocity([0, 0, 0, 0, 0, 0])
+        self._set_drive(0.0, 0.0)
         if self.current_cmd:
             self._ack(self.current_cmd["command_id"], "PREEMPTED", "estop")
         self.current_cmd = None
@@ -221,6 +248,21 @@ class WebotsReceiverControllerV2(Supervisor):
             self.current_cmd = cmd
             self._ack(cmd["command_id"], "EXECUTING")
 
+    def _set_drive(self, v, w):
+        """Differential-drive wheel speeds from body (v, w).
+
+        v: forward speed along the body heading [m/s]
+        w: yaw rate [rad/s] (positive = yaw increases)
+        Wheel axis is +z (NUE): positive wheel omega drives the body
+        backwards (-x), hence the sign flip on the wheel velocities.
+        """
+        if self.left_motor is None or self.right_motor is None:
+            return
+        vl = -(v - w * WHEEL_TRACK / 2.0) / WHEEL_RADIUS
+        vr = -(v + w * WHEEL_TRACK / 2.0) / WHEEL_RADIUS
+        self.left_motor.setVelocity(vl)
+        self.right_motor.setVelocity(vr)
+
     def _execute_current(self):
         cmd = self.current_cmd
         if cmd is None:
@@ -228,9 +270,7 @@ class WebotsReceiverControllerV2(Supervisor):
         pose = self._pose()
         if cmd["type"] == "set_velocity":
             v = min(cmd.get("speed", 0.0), MAX_SPEED)
-            yaw = pose["yaw"]
-            fx, fz = math.cos(yaw), -math.sin(yaw)
-            self.robot_node.setVelocity([v * fx, 0, v * fz, 0, 0, 0])
+            self._set_drive(v, 0.0)
             self._ack(cmd["command_id"], "DONE")
             self.current_cmd = None
             return
@@ -240,7 +280,7 @@ class WebotsReceiverControllerV2(Supervisor):
             dx, dz = t["x"] - pose["x"], t["z"] - pose["z"]
             dist = math.hypot(dx, dz)
             if dist < ARRIVE_EPS:
-                self.robot_node.setVelocity([0, 0, 0, 0, 0, 0])
+                self._set_drive(0.0, 0.0)
                 self._ack(cmd["command_id"], "DONE", f"arrived,d={dist:.2f}m")
                 self.current_cmd = None
                 return
@@ -251,12 +291,12 @@ class WebotsReceiverControllerV2(Supervisor):
             dot = fx * tx + fz * tz
             w = -K_W * cross
             v = speed if dot > math.cos(TURN_IN_PLACE) else 0.0
-            self.robot_node.setVelocity([v * fx, 0, v * fz, 0, w, 0])
+            self._set_drive(v, w)
 
     def _watchdog(self):
         if time.time() - self.last_msg_time > WATCHDOG_MS / 1000.0:
             if self.current_cmd is not None and not self.watchdog_fired:
-                self.robot_node.setVelocity([0, 0, 0, 0, 0, 0])
+                self._set_drive(0.0, 0.0)
                 self._ack(self.current_cmd["command_id"], "FAILED",
                           "WATCHDOG_TIMEOUT")
                 self.current_cmd = None
@@ -304,7 +344,7 @@ class WebotsReceiverControllerV2(Supervisor):
         """Min frontal distance from the robot's LiDAR device (m).
 
         Returns {"min_dist": m | None}. None means 'no LiDAR available'
-        â€” the AI engine treats None as 'no data' and skips detection.
+        â€?the AI engine treats None as 'no data' and skips detection.
         """
         if self.lidar is None:
             return {"min_dist": None}
@@ -314,6 +354,6 @@ class WebotsReceiverControllerV2(Supervisor):
             return {"min_dist": round(min(valid), 3) if valid else None}
         except Exception:
             return {"min_dist": None}
+
 if __name__ == "__main__":
     WebotsReceiverControllerV2().run()
-

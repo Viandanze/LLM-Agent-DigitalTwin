@@ -79,3 +79,7 @@ dist/
 # Python cache
 __pycache__/
 *.pyc
+
+# Local Webots runtime (deploy copy, broker venv, logs)
+webots_runtime/
+LLM_Agent_DigitalTwin/

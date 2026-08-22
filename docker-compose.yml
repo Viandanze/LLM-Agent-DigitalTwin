@@ -1,0 +1,79 @@
+# docker-compose.yml - Development Environment
+version: '3.8'
+
+services:
+  # MQTT Broker
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: digital-twin-mqtt
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/mosquitto/data
+    restart: unless-stopped
+    networks:
+      - digital-twin
+
+  # Backend API
+  backend:
+    build:
+      context: ./src/backend
+      dockerfile: ../../docker/backend/Dockerfile
+    container_name: digital-twin-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+      - MQTT_BROKER=mqtt
+      - MQTT_PORT=1883
+    env_file:
+      - .env
+    volumes:
+      - ./src:/app
+      - ./data:/data
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+    networks:
+      - digital-twin
+
+  # Device Simulator
+  simulator:
+    build:
+      context: ./src/simulator
+      dockerfile: ../../docker/simulator/Dockerfile
+    container_name: digital-twin-simulator
+    ports:
+      - "8001:8001"
+    environment:
+      - MQTT_BROKER=mqtt
+      - MQTT_PORT=1883
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+    networks:
+      - digital-twin
+
+  # Frontend (Dev mode - Vite)
+  frontend:
+    image: node:20-alpine
+    container_name: digital-twin-frontend
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./src/frontend:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+    networks:
+      - digital-twin
+
+networks:
+  digital-twin:
+    driver: bridge
+
+volumes:
+  mosquitto_data:

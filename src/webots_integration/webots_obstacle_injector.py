@@ -21,6 +21,13 @@ Design notes
   lerp still moves ~0.3 m between samples — fast enough to trip the
   Day4 L1 jump detector when you wave your hand quickly, and slow
   enough to look like a physical object.
+* The box is STATIC (no Physics node). Lesson from the live Webots
+  run: a dynamic body whose position a Supervisor pins every step
+  still accumulates velocity — the ODE solver diverges and the whole
+  physics world explodes (the robot was flung against the wall and
+  Webots crashed, reproducibly). A static solid is still visible to
+  the LiDAR (ray casting uses the boundingObject), never diverges,
+  and reads as an immovable obstacle — exactly the semantics we want.
 
 Deployment: run it as a SECOND Supervisor controller in the scene
 (add an extra Robot node with supervisor TRUE and no physics, or
@@ -35,16 +42,15 @@ import paho.mqtt.client as mqtt
 BROKER_HOST = "192.168.1.50"     # Raspberry Pi 5
 TOPIC_WORLD = "dt/fusion/world"
 
-PARK = (50.0, 0.05, 50.0)        # far outside the arena, y=box half-height
+PARK = (50.0, 0.15, 50.0)        # far outside the arena, y=box half-height
 LERP = 0.15                      # per 32 ms step
 
 BOX_VRML = (
     "DEF FUSION_OBSTACLE Solid { "
-    "translation 50 0.05 50 "
+    "translation 50 0.15 50 "
     "children [ Shape { appearance PBRAppearance { baseColor 1 0.2 0.1 } "
     "geometry Box { size 0.3 0.3 0.3 } } ] "
-    "boundingObject Box { size 0.3 0.3 0.3 } "
-    "physics Physics { } }"
+    "boundingObject Box { size 0.3 0.3 0.3 } }"
 )
 
 
@@ -82,7 +88,7 @@ class ObstacleInjector(Supervisor):
             self.target = list(PARK)
         else:
             try:
-                self.target = [float(obstacle["x"]), 0.05,
+                self.target = [float(obstacle["x"]), 0.15,
                                float(obstacle["z"])]
             except (KeyError, TypeError, ValueError):
                 self.target = list(PARK)

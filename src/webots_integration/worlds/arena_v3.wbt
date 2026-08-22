@@ -1,0 +1,273 @@
+#VRML_SIM R2025a utf8
+
+WorldInfo {
+  coordinateSystem "NUE"
+}
+Viewpoint {
+  orientation -0.9631419990252328 0.19080769831593294 -0.1896046201363624 1.6085923084539022
+  position -13.585462278210017 6 0
+}
+Background {
+  skyColor [
+    0.45 0.7 1
+  ]
+}
+DirectionalLight {
+  direction -0.25 -1 -0.2
+  intensity 2
+  castShadows TRUE
+}
+DEF FLOOR Solid {
+  translation 0 -0.05 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.22 0.25 0.3
+        roughness 1
+      }
+      geometry Box {
+        size 7.6 0.1 5.6
+      }
+    }
+  ]
+  name "floor"
+  boundingObject Box {
+    size 7.6 0.1 5.6
+  }
+}
+DEF WALL_N Solid {
+  translation 0 0.3 -2.7
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.55 0.57 0.6
+        roughness 1
+      }
+      geometry Box {
+        size 7.6 0.6 0.15
+      }
+    }
+  ]
+  name "wall north"
+  boundingObject Box {
+    size 7.6 0.6 0.15
+  }
+}
+DEF WALL_S Solid {
+  translation 0 0.3 2.7
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.55 0.57 0.6
+        roughness 1
+      }
+      geometry Box {
+        size 7.6 0.6 0.15
+      }
+    }
+  ]
+  name "wall south"
+  boundingObject Box {
+    size 7.6 0.6 0.15
+  }
+}
+DEF WALL_W Solid {
+  translation -3.7 0.3 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.55 0.57 0.6
+        roughness 1
+      }
+      geometry Box {
+        size 0.15 0.6 5.6
+      }
+    }
+  ]
+  name "wall west"
+  boundingObject Box {
+    size 0.15 0.6 5.6
+  }
+}
+DEF WALL_E Solid {
+  translation 3.7 0.3 0
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.55 0.57 0.6
+        roughness 1
+      }
+      geometry Box {
+        size 0.15 0.6 5.6
+      }
+    }
+  ]
+  name "wall east"
+  boundingObject Box {
+    size 0.15 0.6 5.6
+  }
+}
+DEF DELIVERY_ROBOT Robot {
+  translation 0 0.113 0
+  rotation 0 1 0 0
+  children [
+    Shape {
+      translation 0 -0.03 0
+      appearance PBRAppearance {
+        baseColor 0.1 0.45 0.85
+        roughness 0.6
+      }
+      geometry Box {
+        size 0.42 0.14 0.3
+      }
+    }
+    DEF LIDAR Lidar {
+      translation 0.05 0.12 0
+      rotation 1 0 0 1.5708
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.08 0.08 0.1
+          }
+          geometry Cylinder {
+            height 0.06
+            radius 0.045
+          }
+        }
+      ]
+      horizontalResolution 72
+      fieldOfView 6.28
+      numberOfLayers 1
+      minRange 0.05
+      maxRange 3
+    }
+    DEF LEFT_WHEEL HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 0 1
+        anchor 0 -0.068 -0.17
+      }
+      device [
+        RotationalMotor {
+          name "left_wheel_motor"
+          maxVelocity 30
+        }
+      ]
+      endPoint Solid {
+        translation 0 -0.068 -0.17
+        rotation 1 0 0 1.5708
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.15 0.15 0.18
+              roughness 1
+            }
+            geometry Cylinder {
+              height 0.03
+              radius 0.045
+            }
+          }
+        ]
+        name "left wheel"
+        boundingObject Cylinder {
+          height 0.03
+          radius 0.045
+        }
+        physics Physics {
+          density -1
+          mass 0.3
+        }
+      }
+    }
+    DEF RIGHT_WHEEL HingeJoint {
+      jointParameters HingeJointParameters {
+        axis 0 0 1
+        anchor 0 -0.068 0.17
+      }
+      device [
+        RotationalMotor {
+          name "right_wheel_motor"
+          maxVelocity 30
+        }
+      ]
+      endPoint Solid {
+        translation 0 -0.068 0.17
+        rotation 1 0 0 1.5708
+        children [
+          Shape {
+            appearance PBRAppearance {
+              baseColor 0.15 0.15 0.18
+              roughness 1
+            }
+            geometry Cylinder {
+              height 0.03
+              radius 0.045
+            }
+          }
+        ]
+        name "right wheel"
+        boundingObject Cylinder {
+          height 0.03
+          radius 0.045
+        }
+        physics Physics {
+          density -1
+          mass 0.3
+        }
+      }
+    }
+    DEF REAR_CASTER Solid {
+      translation -0.16 -0.091 0
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.3 0.3 0.33
+            roughness 0.3
+          }
+          geometry Sphere {
+            radius 0.02
+          }
+        }
+      ]
+      name "rear caster"
+      boundingObject Sphere {
+        radius 0.02
+      }
+      physics Physics {
+        density -1
+        mass 0.1
+      }
+    }
+  ]
+  name "delivery robot"
+  boundingObject Transform {
+    translation 0 -0.03 0
+    children [
+      Box {
+        size 0.42 0.14 0.3
+      }
+    ]
+  }
+  physics Physics {
+    density -1
+    mass 1.5
+  }
+  controller "dt_receiver"
+  supervisor TRUE
+}
+DEF INJECTOR_BOT Robot {
+  translation 0 2.5 2.9
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.6 0.6 0.2
+        roughness 1
+      }
+      geometry Box {
+        size 0.1 0.1 0.1
+      }
+    }
+  ]
+  name "fusion obstacle injector"
+  controller "dt_obstacle_injector"
+  supervisor TRUE
+}

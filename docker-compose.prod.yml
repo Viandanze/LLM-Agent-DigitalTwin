@@ -1,0 +1,128 @@
+# docker-compose.prod.yml - Production Environment
+version: '3.8'
+
+services:
+  # Nginx Reverse Proxy
+  nginx:
+    image: nginx:alpine
+    container_name: digital-twin-nginx
+    ports:
+      - "80:80"
+      # - "443:443"  # Uncomment for HTTPS
+    volumes:
+      - ./docker/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      # SSL certificates (optional)
+      # - ./docker/nginx/ssl:/etc/nginx/ssl:ro
+    depends_on:
+      - backend
+      - frontend
+    restart: unless-stopped
+    networks:
+      - digital-twin
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # MQTT Broker
+  mqtt:
+    image: eclipse-mosquitto:2
+    container_name: digital-twin-mqtt
+    ports:
+      - "1883:1883"
+      - "9001:9001"  # WebSocket port
+    volumes:
+      - ./docker/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf
+      - mosquitto_data:/mosquitto/data
+      - ./logs/mosquitto:/mosquitto/log
+    restart: unless-stopped
+    networks:
+      - digital-twin
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/#", "-C", "1", "-i", "healthcheck", "-W", "3"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Backend API
+  backend:
+    build:
+      context: ./src/backend
+      dockerfile: ../../docker/backend/Dockerfile
+    container_name: digital-twin-backend
+    expose:
+      - "8000"
+    environment:
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY}
+      - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
+      - MQTT_BROKER=mqtt
+      - MQTT_PORT=1883
+      - CHROMA_PERSIST_DIR=/data/chroma
+    env_file:
+      - .env
+    volumes:
+      - chroma_data:/data/chroma
+      - ./data:/data
+    depends_on:
+      mqtt:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - digital-twin
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+        reservations:
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Device Simulator
+  simulator:
+    build:
+      context: ./src/simulator
+      dockerfile: ../../docker/simulator/Dockerfile
+    container_name: digital-twin-simulator
+    expose:
+      - "8001"
+    environment:
+      - MQTT_BROKER=mqtt
+      - MQTT_PORT=1883
+    depends_on:
+      - mqtt
+    restart: unless-stopped
+    networks:
+      - digital-twin
+
+  # Frontend (Production mode - Static files)
+  frontend:
+    build:
+      context: ./src/frontend
+      dockerfile: ../../docker/frontend/Dockerfile
+    container_name: digital-twin-frontend
+    expose:
+      - "80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - digital-twin
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  digital-twin:
+    driver: bridge
+
+volumes:
+  mosquitto_data:
+  chroma_data:
