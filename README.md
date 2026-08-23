@@ -1,51 +1,107 @@
 # LLM-Agent-DigitalTwin
 
-Industrial equipment digital twin system with real-time sensor data acquisition, MQTT communication, 3D visualization, PID closed-loop control, and LLM Agent integration.
+Industrial digital twin platform: natural-language device control via an LLM agent, Webots physics-simulation fusion, real-time 3D visualization, and a verified hardware closed loop.
 
-## Tech Stack
+![Architecture](assets/architecture.png)
 
-- **Frontend:** Three.js + JavaScript (713-line interactive 3D viewer)
-- **Backend:** Python 3.8+ (FastAPI/Flask)
-- **Protocol:** MQTT (Eclipse Mosquitto)
-- **LLM:** Function Calling + ReAct multi-step reasoning
-- **RAG:** ChromaDB for equipment manual retrieval
-- **Hardware:** Arduino UNO R3 + sensor suite (designed for Raspberry Pi 5 deployment)
-- **Storage:** SQLite
+**Status: feature-complete.** Field-verified end to end on real hardware — Arduino sensor suite → MQTT bus → Python control engine → Webots differential-drive robot.
 
-## Key Features
+## Highlights
 
-1. **Real-time Sensor Pipeline**: Arduino → Serial → MQTT → SQLite, temperature/pressure/position at configurable sampling rate
-2. **3D Visualization**: Three.js viewer with real-time WebSocket sync — device state changes reflect in 3D scene instantly
-3. **PID Closed-loop Control**: Actuator integration with motor driver and servo control, auto-tuning PID parameters
-4. **LLM Agent (In Progress)**: Natural language interface for device control — "set fan speed to 1200" → Agent parses intent → MQTT command → device executes
-5. **RAG-assisted Decisions**: Equipment technical manuals indexed in ChromaDB, Agent retrieves relevant docs before making control decisions
-6. **Anomaly Detection**: Threshold-based alerting with Agent-generated diagnostic suggestions
+- **Natural-language control loop** — "set fan speed to 1200" → intent extraction (multi-intent + disambiguation + validation) → ReAct planning → function calling → MQTT command → device executes
+- **Webots × Digital Twin fusion** — physical ultrasonic sensor cross-checked against simulated LiDAR; disagreement frames flagged, reconciled, and confirmed (SKIP → DISAGREE → AGREE lifecycle)
+- **Signed command channel** — every command, *including E-STOP*, requires JWT (HS256) + HMAC-SHA256 signature; one token authorizes exactly one command (jti binding, 15 s expiry); all decisions recorded in a hash-chained, tamper-evident audit log
+- **Two-stage anomaly detection** — L1 EWMA instant guard (<1 ms) plus L2 LSTM-AE confirmation, on the robot LiDAR stream
+- **Congestion prediction** — ARIMA distance forecast with waypoint reroute planner
+- **RAG before control** — ChromaDB-indexed equipment manuals and safety procedures retrieved by the agent before it issues commands
+- **Agent-side safety layer** — operation guard, parameter validator, hallucination guard, self-correction, and retry policy around every LLM call
+- **Two 3D frontends** — Vue 3 dashboard (ThreeScene, live alerts, trend charts, device panel, voice input) and a standalone Three.js viewer with LOD, frustum culling, and a Web Worker MQTT processor
+- **PID closed-loop control** — Arduino UNO R3 with DHT11/BMP280/potentiometer sensors and DC (L298N) / SG90 servo / stepper (A4988) actuators; serial frames carry CRC-8 at 115200 8N1
+
+## Field-Verified Results (real robot, Raspberry Pi 5 + Webots + Arduino)
+
+| Experiment | Result |
+|---|---|
+| Differential-drive closed-loop navigation (goto goal) | **0.14 m** target error |
+| Watchdog: command silence → automatic E-STOP | **600 ms** trigger |
+| Ultrasonic × LiDAR cross-validation | **80 frames**, full SKIP → DISAGREE → AGREE lifecycle, **zero** signature rejections |
+
+## Testing
+
+219 test functions across unit / integration / e2e / security suites. The Webots integration suites (43 tests) run with **no broker and no Webots** — pure in-memory transport:
+
+```bash
+cd src/webots_integration
+python test_day4_ai_closed_loop.py -v   # 21 tests: engine, security, audit chain
+python test_day5_fusion.py -v           # 22 tests: sensor fusion lifecycle
+```
 
 ## Project Structure
 
 ```
 LLM-Agent-DigitalTwin/
 ├── src/
-│   ├── Arduino/                    # Arduino firmware (UNO R3 + HC-SR04)
-│   ├── sensor_collection/          # Sensor data collection
-│   ├── serial_communication/      # Serial communication
-│   ├── cloud_sync/                 # MQTT client & sync
-│   ├── actuator_integration/       # PID controller
-│   ├── motor_control/              # Motor drivers
-│   ├── closed_loop_test/           # Closed-loop testing
-│   ├── system_integration/         # System integration
-│   ├── mqtt_simulator/             # MQTT simulator (no hardware needed)
-│   ├── backend/                    # FastAPI services
-│   ├── rag/                        # ChromaDB RAG services
-│   ├── alerts/                     # Anomaly detection & alerting
-│   ├── webots_integration/         # Webots x DigitalTwin integration
-│   ├── simulator/                  # Device simulator
-│   └── frontend/
-│       └── simple_viewer.html      # Three.js 3D visualization
-├── config/
-├── docker/
-├── knowledge/
-└── README.md
+│   ├── backend/               # FastAPI service
+│   │   └── llm/               # ReAct engine, intent pipeline, security layer, tools
+│   ├── rag/                   # ChromaDB vector store, chunker, embeddings, router
+│   ├── webots_integration/    # Webots × DT: fusion engine, AI decision engine,
+│   │                          #   JWT+HMAC security, ARIMA predictor, audit service
+│   ├── frontend/
+│   │   ├── digital_twin_dashboard/   # Vue 3 + Three.js dashboard
+│   │   ├── simple_viewer.html        # standalone Three.js viewer (713 lines)
+│   │   └── js/                       # scene manager, LOD, perf optimizer, worker
+│   ├── Arduino/               # firmware + ultrasonic bridge
+│   ├── actuator_integration/  # PID controller, serial manager
+│   ├── motor_control/         # DC PWM / servo / stepper drivers
+│   ├── serial_communication/  # serial bridge, sensor pipeline
+│   ├── cloud_sync/            # MQTT client, threejs sync extension
+│   ├── mqtt_simulator/        # no-hardware demo simulator
+│   ├── simulator/             # device simulators (AC, lighting, sensors)
+│   ├── alerts/                # anomaly rules, SSE push
+│   ├── knowledge/             # device manuals & safety procedures (RAG corpus)
+│   └── tests/                 # unit / integration / e2e suites
+├── config/                    # mosquitto, mqtt topics
+├── docker/                    # backend / frontend / simulator / nginx images
+└── docker-compose.yml         # one-command deployment
+```
+
+## Quick Start
+
+### No hardware, no broker
+
+```bash
+# MQTT simulator (public broker, nothing to install locally)
+pip install paho-mqtt
+python src/mqtt_simulator/mqtt_simulator.py
+
+# Open the standalone 3D viewer (built-in data simulation)
+open src/frontend/simple_viewer.html
+```
+
+### Webots integration tests
+
+```bash
+cd src/webots_integration
+python test_day4_ai_closed_loop.py -v
+```
+
+### With real hardware
+
+```bash
+# 1) flash src/Arduino firmware, wire sensors & actuators
+# 2) serial bridge + MQTT client
+python src/serial_communication/arduino_bridge.py
+python src/cloud_sync/mqtt_client.py
+# 3) open the 3D viewer
+open src/frontend/simple_viewer.html
+```
+
+Deployment topology for the Webots field tests: Raspberry Pi 5 (mosquitto broker + AI decision engine) + laptop (Webots supervisor). See `src/webots_integration/README.md` for the full security model and setup.
+
+### Docker
+
+```bash
+docker compose up -d
 ```
 
 ## MQTT Topics
@@ -65,36 +121,8 @@ factory/alert/{severity}/{device_type}/{device_id}
 dt/sensor/data
 dt/sensor/ultrasonic
 
-# Signed Webots motion commands (HMAC)
+# Signed Webots motion commands (JWT + HMAC)
 dt/webots/control
-```
-
-## Quick Start
-
-### MQTT Simulator (No Hardware)
-
-```bash
-# Run simulator (uses public broker mqtt.eclipseprojects.io, no local broker needed)
-pip install paho-mqtt
-python src/mqtt_simulator/mqtt_simulator.py
-
-# Open 3D viewer (standalone demo with built-in data simulation)
-open src/frontend/simple_viewer.html
-```
-
-### With Real Hardware
-
-```bash
-# Flash Arduino firmware
-# Connect sensors and actuators
-# Start serial bridge
-python src/serial_comm/serial_bridge.py
-
-# Start MQTT client
-python src/cloud_sync/mqtt_client.py
-
-# Open 3D viewer
-open src/frontend/simple_viewer.html
 ```
 
 ## License
