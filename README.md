@@ -4,6 +4,10 @@ Industrial digital twin platform: natural-language device control via an LLM age
 
 ![Architecture](assets/architecture.png)
 
+Web dashboard: live sensor telemetry, MQTT log, device control status, and the interactive 3D twin (rotate / pan / zoom, ~120 FPS render loop):
+
+![Dashboard](assets/dashboard.png)
+
 **Status: feature-complete.** Field-verified end to end on real hardware — Arduino sensor suite → MQTT bus → Python control engine → Webots differential-drive robot.
 
 ## Highlights
